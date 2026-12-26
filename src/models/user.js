@@ -118,6 +118,19 @@ const UserSchema = new Schema(
     password: { type: String, select: false },
     pin: { type: String, select: false },
 
+    // password-reset code (hashed); separate from `otp`, which signup and account
+    // deletion use, so those codes can't reset a password
+    resetOtp: { type: String, select: false },
+    resetOtpExpires: { type: Date, select: false },
+
+    // wrong-guess limits (see utils/attemptLimit.js)
+    passwordAttempts: { type: Number, select: false },
+    passwordLockedUntil: { type: Date, select: false },
+    pinAttempts: { type: Number, select: false },
+    pinLockedUntil: { type: Date, select: false },
+    resetOtpAttempts: { type: Number, select: false },
+    resetOtpLockedUntil: { type: Date, select: false },
+
     gender: { type: String, required: true },
 
     role: {

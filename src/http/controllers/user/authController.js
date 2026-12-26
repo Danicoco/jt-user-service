@@ -30,11 +30,13 @@ const {
 } = require("../../../utils/phone");
 
 const crypto = require("crypto");
+const { checkWithLimit, clearAttempts } = require("../../../utils/attemptLimit");
 const { recordDevice, enqueueSignUp } = require("../../../services/snapCapiService");
 
 const PHONE_OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const PHONE_OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 1 minute
 const PHONE_OTP_MAX_ATTEMPTS = 5;
+const RESET_OTP_TTL_MS = 30 * 60 * 1000; // 30 minutes
 // stored in place of the code hash when Twilio Verify holds the code
 const TWILIO_VERIFY_OTP = "twilio-verify";
 
@@ -74,6 +76,26 @@ async function sendPhoneOtpIfDue(user) {
   if (Date.now() - last < PHONE_OTP_RESEND_COOLDOWN_MS) return false;
   await issuePhoneOtp(user);
   return true;
+}
+
+/**
+ * Check a password-reset OTP without using it up. Wrong guesses are limited, and
+ * the count carries over to newly requested codes.
+ * @returns {Promise<{ user?: Object, status?: number, message?: string }>} user when valid
+ */
+async function checkResetOtp(email, otp) {
+  const invalid = { status: 400, message: "Invalid or expired OTP. Please request a new one." };
+  const user = await User.findOne({ email: String(email).toLowerCase().trim() }).select(
+    "+resetOtp +resetOtpExpires",
+  );
+  if (!user?.resetOtp || !user.resetOtpExpires || user.resetOtpExpires.getTime() <= Date.now()) {
+    return invalid;
+  }
+  const check = await checkWithLimit(User, user._id, "resetOtp", () =>
+    bcrypt.compare(String(otp).trim(), user.resetOtp),
+  );
+  if (check.locked) return { status: 429, message: check.message };
+  return check.ok ? { user } : invalid;
 }
 
 const Controller = {
@@ -190,8 +212,11 @@ const Controller = {
         return jsonFailed(res, {}, "Account disabled", 403);
       }
 
-      const passwordIsValid = await bcrypt.compare(password, user.password);
-      if (!passwordIsValid) return jsonFailed(res, null, "Wrong Credentials");
+      const passwordCheck = await checkWithLimit(User, user._id, "password", () =>
+        bcrypt.compare(String(password || ""), user.password),
+      );
+      if (passwordCheck.locked) return jsonFailed(res, null, passwordCheck.message, 429);
+      if (!passwordCheck.ok) return jsonFailed(res, null, "Wrong Credentials");
 
       // phone verification is required before an account can be used
       if (!user.isPhoneVerified) {
@@ -428,7 +453,19 @@ const Controller = {
 
   getToken: (user) => {
     var token = jwt.sign(
-      { id: user._id, ...user.toJSON(), is_user: true, isGen: true },
+      // anyone holding the token can read it, and services store parts of it, so
+      // list fields explicitly: never spread the user record here
+      {
+        id: user._id,
+        _id: user._id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        fullName: user.fullName,
+        phoneNumber: user.phoneNumber,
+        is_user: true,
+        isGen: true,
+      },
       config.jwt_secret,
       {
         expiresIn: 3600, // expires in 1 hours
@@ -454,10 +491,16 @@ const Controller = {
       const user = await User.findOne({ email: email.toLowerCase() });
       
       if (user) {
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  
-        const otpExpires = Date.now() + 1800000;
-        await User.updateOne({ _id: user._id }, { otp, otpExpires });
+        const otp = crypto.randomInt(100000, 1000000).toString();
+        await User.updateOne(
+          { _id: user._id },
+          {
+            $set: {
+              resetOtp: bcrypt.hashSync(otp, 8),
+              resetOtpExpires: new Date(Date.now() + RESET_OTP_TTL_MS),
+            },
+          },
+        );
   
         const subject = "Reset Password Otp";
         const text = `Your otp is ${otp}. Kindly note that this will expire in 30 minutes. Cheers!`;
@@ -484,25 +527,9 @@ const Controller = {
     }
 
     try {
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (!user) return jsonFailed(res, {}, "Invalid Account", 400);
-      const storedOtp = user.otp;
-      const otpExpires = user.otpExpires;
-
-      if (Date.now() > otpExpires) {
-        return jsonFailed(
-          res,
-          {},
-          "OTP expired. Please request a new one.",
-          400,
-        );
-      }
-
-      if (otp !== storedOtp) {
-        return jsonFailed(res, {}, "Invalid OTP. Please try again.", 400);
-      }
-
-      await User.updateOne({ _id: user._id }, { otp: '', otpExpires: null })
+      // the code stays valid: /reset/password needs it again and uses it up
+      const { user, status, message } = await checkResetOtp(email, otp);
+      if (!user) return jsonFailed(res, {}, message, status);
 
       return jsonS(res, 200, "OTP verified successfully.");
     } catch (error) {
@@ -512,37 +539,28 @@ const Controller = {
   },
 
   resetPassword: async (req, res) => {
-    const { email, newPassword } = req.body;
+    const { email, otp, newPassword } = req.body;
 
-    if (!email || !newPassword) {
-      return jsonFailed(res, {}, "Email and new password are required.", 400);
+    if (!email || !otp || !newPassword) {
+      return jsonFailed(res, {}, "Email, OTP and new password are required.", 400);
     }
 
     try {
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (!user) {
-        return jsonFailed(res, {}, "User not found.", 404);
-      }
+      const { user, status, message } = await checkResetOtp(email, otp);
+      if (!user) return jsonFailed(res, {}, message, status);
 
-      if (user.otp) {
-        return jsonFailed(
-          res,
-          {},
-          "OTP not verified. You cannot reset your password.",
-          403,
-        );
-      }
-
-      const hashedPassword = bcrypt.hashSync(newPassword, 8);
-
-      user.password = hashedPassword;
-
-      await User.updateOne(
-        { _id: user._id },
-        { $set: { password: hashedPassword } },
+      // matching on the code makes it single-use, even for parallel requests
+      const unlock = clearAttempts("password");
+      const result = await User.updateOne(
+        { _id: user._id, resetOtp: user.resetOtp },
+        {
+          $set: { ...unlock.$set, password: bcrypt.hashSync(String(newPassword), 8) },
+          $unset: { ...unlock.$unset, resetOtp: "", resetOtpExpires: "" },
+        },
       );
-
-      req.session.isOtpVerified = false;
+      if (!result.matchedCount) {
+        return jsonFailed(res, {}, "Invalid or expired OTP. Please request a new one.", 400);
+      }
 
       return jsonS(res, 200, "Password reset successfully.");
     } catch (error) {
@@ -563,10 +581,16 @@ const Controller = {
 
     try {
       const hashedPin = bcrypt.hashSync(pin, 8);
-      const user = await User.findOne({ _id: id });
-      if (!user) return jsonFailed(res, null, "User not found");
-
-      await User.updateOne({ _id: id }, { $set: { pin: hashedPin } });
+      // only set a PIN where there is none; checked in the update itself so
+      // parallel requests can't both create one
+      const result = await User.updateOne(
+        { _id: id, $or: [{ pin: null }, { pin: "" }] },
+        { $set: { pin: hashedPin } },
+      );
+      if (!result.matchedCount) {
+        if (!(await User.exists({ _id: id }))) return jsonFailed(res, null, "User not found");
+        return jsonFailed(res, null, "You already have a PIN. Use change PIN instead.", 409);
+      }
       return jsonS(res, 200, "PIN created successfully", {}, {});
     } catch (error) {
       console.error("Error setting PIN:", error);
@@ -591,8 +615,13 @@ const Controller = {
         return jsonFailed(res, {}, "User not found", 404);
       }
 
-      const valid = bcrypt.compareSync(oldPin, user.pin);
-      if (!valid) {
+      if (!user.pin) return jsonFailed(res, {}, "You have not created a PIN yet", 400);
+
+      const pinCheck = await checkWithLimit(User, user._id, "pin", () =>
+        bcrypt.compare(String(oldPin), user.pin),
+      );
+      if (pinCheck.locked) return jsonFailed(res, {}, pinCheck.message, 429);
+      if (!pinCheck.ok) {
         return jsonFailed(res, {}, "Invalid current PIN", 401);
       }
 
@@ -619,8 +648,13 @@ const Controller = {
         return jsonFailed(res, {}, "User not found", 400);
       }
 
-      const isValid = bcrypt.compareSync(pin, user.pin);
-      if (!isValid) {
+      if (!user.pin) return jsonFailed(res, {}, "User has not created a PIN", 400);
+
+      const pinCheck = await checkWithLimit(User, user._id, "pin", () =>
+        bcrypt.compare(String(pin), user.pin),
+      );
+      if (pinCheck.locked) return jsonFailed(res, {}, pinCheck.message, 429);
+      if (!pinCheck.ok) {
         return jsonFailed(res, {}, "Invalid pin", 401);
       }
       return jsonS(res, 200, "Pin verified");

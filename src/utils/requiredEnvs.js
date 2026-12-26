@@ -1,7 +1,8 @@
 const config = require("../config");
 const logger = require("./logger");
 const requiredEnvs = {
-  PORT: process.env.PORT
+  PORT: process.env.PORT,
+  JWT_SECRET: process.env.JWT_SECRET?.trim(),
 };
 
 const validateRequiredEnvs = () => {

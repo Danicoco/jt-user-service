@@ -12,7 +12,9 @@ const Controller = {
   getProfile: async (req, res) => {
     const { id } = req.user;
     try {
-      const profile = await User.findOne({ _id: id });
+      const profile = await User.findOne({ _id: id }).select(
+        "-otp -otpExpires -token -fcmTokens -fcmDevices",
+      );
       return jsonS(res, 200, "success", profile, {});
     } catch (error) {
       console.error(error);

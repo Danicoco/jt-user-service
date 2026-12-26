@@ -258,24 +258,27 @@ const routes = [
   route("post", "/auth/verify/otp", {
     tag: "Auth",
     auth: "none",
-    summary: "Verify the password-reset OTP",
+    summary: "Check the password-reset OTP",
+    description: "Does not use up the code: send it again to /auth/reset/password. 3 wrong attempts (across both endpoints) block OTP checks for 30 minutes.",
     body: { email: "ada.obi@example.com", otp: "551203" },
     required: ["email", "otp"],
     responses: {
       200: ok("OTP verified successfully."),
-      400: fail("Invalid OTP. Please try again."),
+      400: fail("Invalid or expired OTP. Please request a new one."),
+      429: fail("Too many incorrect OTP attempts. Try again in 30 minutes."),
     },
   }),
   route("patch", "/auth/reset/password", {
     tag: "Auth",
     auth: "none",
-    summary: "Set a new password (after /auth/verify/otp)",
-    body: { email: "ada.obi@example.com", newPassword: "N3w!pass2026" },
-    required: ["email", "newPassword"],
+    summary: "Set a new password with the emailed OTP",
+    description: "Requires the OTP from /auth/send/reset/password/otp. The code works once.",
+    body: { email: "ada.obi@example.com", otp: "551203", newPassword: "N3w!pass2026" },
+    required: ["email", "otp", "newPassword"],
     responses: {
       200: ok("Password reset successfully."),
-      403: fail("OTP not verified. You cannot reset your password."),
-      404: fail("User not found."),
+      400: fail("Invalid or expired OTP. Please request a new one."),
+      429: fail("Too many incorrect OTP attempts. Try again in 30 minutes."),
     },
   }),
   route("patch", "/auth/pin/create", {
@@ -286,6 +289,7 @@ const routes = [
     responses: {
       200: ok("PIN created successfully", {}),
       400: fail("PIN must be 4 to 6 digits", null),
+      409: fail("You already have a PIN. Use change PIN instead.", null),
       403: NO_TOKEN,
     },
   }),
@@ -298,6 +302,7 @@ const routes = [
       200: ok("PIN reset successfully"),
       400: fail("newPin must be 4 to 6 digits"),
       401: fail("Invalid current PIN"),
+      429: fail("Too many incorrect PIN attempts. Try again in 30 minutes."),
     },
   }),
   route("get", "/auth/has-pin", {
@@ -811,7 +816,7 @@ const routes = [
     summary: "Check a user's PIN (used by the wallet service)",
     body: { userId: USER_ID, pin: "1234" },
     required: ["userId", "pin"],
-    responses: { 200: ok("Pin verified"), 401: fail("Invalid pin"), 403: FORBIDDEN_INTERNAL },
+    responses: { 200: ok("Pin verified"), 401: fail("Invalid pin"), 403: FORBIDDEN_INTERNAL, 429: fail("Too many incorrect PIN attempts. Try again in 30 minutes.") },
   }),
   route("get", "/internal/users/count", {
     tag: "Internal",
