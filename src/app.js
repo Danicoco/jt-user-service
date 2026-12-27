@@ -68,11 +68,10 @@ if (process.env.CUSTOMER_PASSKEY_ENABLED === 'true') {
       });
       const { SendMailClient } = require('zeptomail');
       const { createPasskeyEnrollmentNoticeWorker } = require('./services/passkeyEnrollmentNoticeWorker');
+      const { createPasskeyEnrollmentMailer } = require('./services/passkeyEnrollmentMailer');
       const mail = new SendMailClient({ url: process.env.ZEP_URL, token: process.env.ZEP_TOKEN });
       app.locals.passkeyNoticeWorker = createPasskeyEnrollmentNoticeWorker({ Credential,
-        send: (email) => mail.sendMail({ from: { address: 'noreply@jamestown.ng', name: 'Jamestown' },
-          to: [{ email_address: { address: email } }], subject: 'A passkey was added to your Jamestown account',
-          htmlbody: '<p>A passkey was added to your Jamestown account.</p><p>If this was not you, change your password and contact Jamestown support immediately.</p>' }),
+        send: createPasskeyEnrollmentMailer(mail),
         onFailure: () => console.error('Passkey enrollment notice delivery failed; retry scheduled'),
       });
     } catch (_) { handlers = undefined; delete app.locals.passkeyNoticeWorker; console.error('Customer passkey configuration unavailable'); }
