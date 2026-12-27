@@ -111,6 +111,8 @@ const UserSchema = new Schema(
 
     isActive: { type: Boolean, default: true },
     isDeleted: { type: Boolean, default: false },
+    sessionVersion: { type: Number, default: 0, min: 0 },
+    recovery: { type: Schema.Types.Mixed, select: false },
 
     receiveMail: { type: Boolean, default: 1 },
     acceptedTerms: { type: Boolean, required: true, default: 1 },

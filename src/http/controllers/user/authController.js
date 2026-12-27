@@ -463,6 +463,7 @@ const Controller = {
         lastName: user.lastName,
         fullName: user.fullName,
         phoneNumber: user.phoneNumber,
+        sessionVersion: Number.isInteger(user.sessionVersion) ? user.sessionVersion : 0,
         is_user: true,
         isGen: true,
       },
@@ -556,6 +557,7 @@ const Controller = {
         {
           $set: { ...unlock.$set, password: bcrypt.hashSync(String(newPassword), 8) },
           $unset: { ...unlock.$unset, resetOtp: "", resetOtpExpires: "" },
+          $inc: { sessionVersion: 1 },
         },
       );
       if (!result.matchedCount) {

@@ -10,11 +10,11 @@ const cache = new Map(); // userId -> { blocked, reason, at }
  * by the BVN watchlist.
  * @returns {Promise<{ blocked: boolean, reason?: string }>}
  */
-async function getAccountStatus(userId) {
+async function getAccountStatus(userId, { fresh = false } = {}) {
   const hit = cache.get(userId);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit;
+  if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit;
 
-  const user = await User.findById(userId).select("isActive isDeleted watchlistFlag").lean();
+  const user = await User.findById(userId).select("isActive isDeleted watchlistFlag sessionVersion").lean();
   let status;
   if (!user || user.isDeleted) status = { blocked: true, reason: "Account not found" };
   else if (user.watchlistFlag?.flagged && user.isActive === false)
@@ -22,6 +22,7 @@ async function getAccountStatus(userId) {
   else if (user.isActive === false) status = { blocked: true, reason: "Account disabled" };
   else status = { blocked: false };
 
+  if (user) status.sessionVersion = Number.isInteger(user.sessionVersion) ? user.sessionVersion : 0;
   cache.set(userId, { ...status, at: Date.now() });
   return status;
 }

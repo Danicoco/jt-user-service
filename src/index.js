@@ -10,6 +10,7 @@ try {
 
   server = app.listen(process.env.PORT || 3002, "0.0.0.0", () => {
     Logger.info(`app running on ${PORT}`);
+    app.locals.passkeyNoticeWorker?.start();
   });
 } catch (error) {
   Logger.error("Failed to start:", error);

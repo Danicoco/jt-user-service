@@ -5,9 +5,9 @@ const db = mongoose.createConnection(DB);
 
 const connectDB = async () => {
   try {
-    console.log(`Connecting to MongoDB: ${DB}`);
+    console.log('Connecting to MongoDB');
 
-    mongoose.set("debug", true);
+    mongoose.set("debug", false);
     mongoose.set("strictQuery", true);
 
     // handlers
