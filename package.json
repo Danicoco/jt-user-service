@@ -2,6 +2,11 @@
   "name": "jamestown-user-service",
   "version": "1.0.0",
   "engines": { "node": "22.x" },
+  "resolutions": {
+    "proxy-addr": "2.0.8",
+    "cross-spawn": "7.1.0",
+    "websocket-driver": "0.8.3"
+  },
   "description": "",
   "main": "src/index.js",
   "scripts": {
