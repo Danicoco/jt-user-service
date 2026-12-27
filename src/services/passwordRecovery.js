@@ -40,7 +40,11 @@ function createPasswordRecovery({ User, limiter, secret, now = () => Date.now() 
     if (!(await limiter.consume({ subject: String(userId), action: 'recovery.complete' }))) return false;
     const result = await User.updateOne({ ...active(userId), 'recovery.purpose': 'password',
       'recovery.grantDigest': digest(userId, 'grant', grant), 'recovery.grantExpiresAt': { $gt: new Date(now()) },
-    }, { $set: { password: passwordHash }, $unset: { recovery: '' }, $inc: { sessionVersion: 1 } });
+    }, [
+      { $set: { password: { $literal: passwordHash },
+        sessionVersion: { $add: [{ $ifNull: ['$sessionVersion', 0] }, 1] } } },
+      { $unset: ['recovery'] },
+    ]);
     return result.modifiedCount === 1;
   }
 

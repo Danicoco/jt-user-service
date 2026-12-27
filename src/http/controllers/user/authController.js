@@ -554,11 +554,11 @@ const Controller = {
       const unlock = clearAttempts("password");
       const result = await User.updateOne(
         { _id: user._id, resetOtp: user.resetOtp },
-        {
-          $set: { ...unlock.$set, password: bcrypt.hashSync(String(newPassword), 8) },
-          $unset: { ...unlock.$unset, resetOtp: "", resetOtpExpires: "" },
-          $inc: { sessionVersion: 1 },
-        },
+        [
+          { $set: { ...unlock.$set, password: { $literal: bcrypt.hashSync(String(newPassword), 8) },
+            sessionVersion: { $add: [{ $ifNull: ["$sessionVersion", 0] }, 1] } } },
+          { $unset: [...Object.keys(unlock.$unset), "resetOtp", "resetOtpExpires"] },
+        ],
       );
       if (!result.matchedCount) {
         return jsonFailed(res, {}, "Invalid or expired OTP. Please request a new one.", 400);
