@@ -281,6 +281,52 @@ const routes = [
       429: fail("Too many incorrect OTP attempts. Try again in 30 minutes."),
     },
   }),
+  route("post", "/auth/recovery-v2/send/reset/password/otp", {
+    tag: "Auth", auth: "none", summary: "Request a versioned recovery code",
+    description: "Optional recovery-v2 candidate; unavailable until explicitly enabled and readiness checks pass. The response does not disclose account eligibility.",
+    body: { email: "ada.obi@example.com" }, required: ["email"],
+    responses: { 200: ok("If the account is eligible, a code will be sent"), 429: fail("Please try again later"), 503: fail("Recovery is unavailable") },
+  }),
+  route("post", "/auth/recovery-v2/verify/otp", {
+    tag: "Auth", auth: "none", summary: "Exchange a recovery code for a short-lived grant",
+    description: "Optional recovery-v2 candidate. A verified code is consumed; the returned grant is sensitive and must not be logged or stored as a login token.",
+    body: { email: "ada.obi@example.com", otp: "551203" }, required: ["email", "otp"],
+    responses: { 200: ok("", { grant: "A".repeat(43) }), 400: fail("Invalid or expired recovery request"), 429: fail("Please try again later"), 503: fail("Recovery is unavailable") },
+  }),
+  route("patch", "/auth/recovery-v2/reset/password", {
+    tag: "Auth", auth: "none", summary: "Complete versioned password recovery",
+    description: "Optional recovery-v2 candidate. Consumes the grant and increments the customer session version; cross-service enforcement must be enabled before rollout.",
+    body: { email: "ada.obi@example.com", grant: "A".repeat(43), newPassword: "N3w!pass2026" },
+    required: ["email", "grant", "newPassword"],
+    responses: { 200: ok("Password updated"), 400: fail("Invalid or expired recovery request"), 429: fail("Please try again later"), 503: fail("Recovery is unavailable") },
+  }),
+  route("post", "/auth/passkeys/enrollment/authorize", {
+    tag: "Auth", summary: "Confirm password before passkey enrollment",
+    description: "Optional passkey candidate; requires an authenticated, versioned session and fresh password confirmation. Do not log the password or grant.",
+    body: { password: "example-only" }, required: ["password"],
+    responses: { 200: { grant: "A".repeat(43) }, 401: { message: "Unable to enroll passkey" }, 503: { message: "Passkey service unavailable" } },
+  }),
+  route("post", "/auth/passkeys/enrollment/begin", {
+    tag: "Auth", summary: "Start a passkey registration ceremony",
+    body: { grant: "A".repeat(43) }, required: ["grant"],
+    responses: { 200: { ceremonyId: "A".repeat(43), options: { challenge: "B".repeat(43), rp: { id: "jamestown.ng" }, authenticatorSelection: { residentKey: "required", userVerification: "required" } } }, 401: { message: "Unable to enroll passkey" } },
+  }),
+  route("post", "/auth/passkeys/enrollment/complete", {
+    tag: "Auth", summary: "Verify and register a passkey",
+    body: { grant: "A".repeat(43), ceremonyId: "B".repeat(43), response: { id: "credential-id", type: "public-key", response: {} } }, required: ["grant", "ceremonyId", "response"],
+    responses: { 200: { status: "success" }, 401: { message: "Unable to enroll passkey" } },
+  }),
+  route("post", "/auth/passkeys/login/begin", {
+    tag: "Auth", auth: "none", summary: "Start passkey sign-in",
+    description: "Unknown accounts receive a decoy ceremony. Native client passes options to a platform authenticator.",
+    body: { email: "ada.obi@example.com" }, required: ["email"],
+    responses: { 200: { pending: "A".repeat(43), ceremonyId: "B".repeat(43), options: { challenge: "C".repeat(43), rpId: "jamestown.ng", userVerification: "required", allowCredentials: [] } }, 503: { message: "Passkey sign-in is unavailable" } },
+  }),
+  route("post", "/auth/passkeys/login/complete", {
+    tag: "Auth", auth: "none", summary: "Verify passkey sign-in and issue a customer session",
+    body: { pending: "A".repeat(43), ceremonyId: "B".repeat(43), response: { id: "credential-id", type: "public-key", response: {} } }, required: ["pending", "ceremonyId", "response"],
+    responses: { 200: { status: "success", data: { token: "example-only", token_type: "jwt", expiresIn: 3600 } }, 401: { message: "Unable to sign in with a passkey" } },
+  }),
   route("patch", "/auth/pin/create", {
     tag: "Auth",
     summary: "Create the transaction PIN",

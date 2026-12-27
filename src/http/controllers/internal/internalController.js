@@ -442,7 +442,7 @@ const Controller = {
   getUserStatus: async (req, res) => {
     try {
       const user = await User.findById(req.params.id)
-        .select("_id isActive isDeleted watchlistFlag")
+        .select("_id isActive isDeleted watchlistFlag sessionVersion")
         .lean();
       if (!user) return jsonFailed(res, {}, "Not found", 404);
       return jsonS(res, 200, "OK", {
@@ -450,6 +450,7 @@ const Controller = {
         isActive: user.isActive !== false,
         isDeleted: Boolean(user.isDeleted),
         watchlistFlagged: Boolean(user.watchlistFlag?.flagged),
+        sessionVersion: Number.isInteger(user.sessionVersion) ? user.sessionVersion : 0,
       });
     } catch (e) {
       console.error("users.getStatus error:", e);

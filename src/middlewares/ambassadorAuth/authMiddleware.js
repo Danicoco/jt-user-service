@@ -40,10 +40,14 @@ const middleware = (req, res, next) => {
       req.user = decoded;
 
       // tokens outlive account changes, so check the account is still usable
-      getAccountStatus(String(decoded.id || decoded._id))
-        .then(({ blocked, reason }) => {
+      const enforceVersion = process.env.ENFORCE_CUSTOMER_SESSION_VERSION === 'true';
+      getAccountStatus(String(decoded.id || decoded._id), { fresh: enforceVersion })
+        .then(({ blocked, reason, sessionVersion }) => {
           if (blocked) {
             return res.status(403).json({ auth: false, message: reason, error: "Account inactive" });
+          }
+          if (enforceVersion && (!Number.isInteger(decoded.sessionVersion) || decoded.sessionVersion !== sessionVersion)) {
+            return res.status(403).json({ auth: false, message: 'Session revoked', error: 'Session revoked' });
           }
           next();
         })
