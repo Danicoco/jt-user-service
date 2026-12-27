@@ -1,6 +1,7 @@
 {
   "name": "jamestown-user-service",
   "version": "1.0.0",
+  "engines": { "node": "22.x" },
   "description": "",
   "main": "src/index.js",
   "scripts": {
