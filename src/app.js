@@ -114,14 +114,7 @@ app.all("/", (req, res) =>
   jsonS(res, 200, `Online by ${new Date()} on ${req.app.get("env")} environment`, {})
 );
 
-app.use((req, res, next) => {
-  const err = new Error(
-    `${req.ip} tried to reach ${req.originalUrl}, but nothing matched.`
-  );
-  err.code = 404;
-  err.isOperational = true;
-  next(err);
-});
+app.use(require('./utils/notFoundHandler'));
 
 app.use(errorHandler);
 
