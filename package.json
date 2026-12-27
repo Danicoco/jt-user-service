@@ -15,7 +15,7 @@
   "author": "Justice Essien",
   "license": "MIT",
   "dependencies": {
-    "@simplewebauthn/server": "13.3.0",
+    "@simplewebauthn/server": "13.3.2",
     "axios": "^1.10.0",
     "bcryptjs": "^3.0.2",
     "cloudinary": "^2.7.0",
