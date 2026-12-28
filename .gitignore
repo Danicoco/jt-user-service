@@ -3,4 +3,4 @@ package-lock.json
 
 # Firebase service account key
 serviceAccount*.json
-.env
+config.bat

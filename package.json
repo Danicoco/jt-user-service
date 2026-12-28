@@ -1,12 +1,14 @@
 {
   "name": "jamestown-user-service",
   "version": "1.0.0",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "description": "",
   "main": "src/index.js",
   "scripts": {
-    "dev": "nodemon src/index.js",
-    "start": "node src/index.js",
+    "dev": "node init && nodemon src/index.js",
+    "start": "node init && node src/index.js",
     "normalize-phones": "node src/jobs/normalizePhoneNumbers.js",
     "test": "pretty-quick --staged",
     "test:recovery:synthetic": "node --test test/legacy-password-reset.synthetic.test.cjs test/recovery-v2.synthetic.test.cjs"
