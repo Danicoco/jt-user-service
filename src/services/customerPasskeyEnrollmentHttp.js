@@ -2,7 +2,7 @@
 // validate the bearer token, account and session version and obtain the email
 // from trusted server state. Enforce small JSON bodies, HTTPS and log redaction
 // before mounting these handlers.
-function createCustomerPasskeyEnrollmentHttp({ enrollment, resolveAuthentication, limiter }) {
+function createCustomerPasskeyEnrollmentHttp({ enrollment, resolveAuthentication, limiter, hasActivePasskey }) {
   if (typeof enrollment?.authorize !== 'function' || typeof enrollment?.begin !== 'function' ||
       typeof enrollment?.complete !== 'function' || typeof resolveAuthentication !== 'function' ||
       typeof limiter?.consume !== 'function') throw new TypeError('Enrollment HTTP dependencies required');
@@ -16,6 +16,18 @@ function createCustomerPasskeyEnrollmentHttp({ enrollment, resolveAuthentication
         typeof auth.email !== 'string' || !auth.email.trim() || auth.email.length > 254) return null;
     return auth;
   };
+
+  async function status(req, res) {
+    noStore(res);
+    try {
+      if (!await limiter.consume(req, 'passkey.enrollment.status')) return res.status(429).json({ message: 'Please try again later' });
+      const auth = await readAuth(req);
+      if (!auth || typeof hasActivePasskey !== 'function') return denied(res);
+      const active = await hasActivePasskey(auth.accountId, auth.sessionVersion);
+      if (typeof active !== 'boolean') throw new TypeError('Invalid passkey status');
+      return res.status(200).json({ active });
+    } catch (_) { return res.status(503).json({ message: 'Passkey status unavailable' }); }
+  }
 
   async function authorize(req, res) {
     noStore(res);
@@ -57,7 +69,7 @@ function createCustomerPasskeyEnrollmentHttp({ enrollment, resolveAuthentication
       return res.status(200).json({ status: 'success' });
     } catch (_) { return denied(res); }
   }
-  return { authorize, begin, complete };
+  return { authorize, begin, complete, status };
 }
 
 module.exports = { createCustomerPasskeyEnrollmentHttp };
