@@ -16,6 +16,7 @@ const { createCustomerPasskeyLogin } = require('./customerPasskeyLogin');
 const { createCustomerPasskeyHttp } = require('./customerPasskeyHttp');
 const { createCustomerPasskeyEnrollmentHttp } = require('./customerPasskeyEnrollmentHttp');
 const { createCustomerPasskeyAuthResolver } = require('./customerPasskeyAuthResolver');
+const { customerSecurityNetworkSubject } = require('./customerSecurityNetworkSubject');
 
 function createCustomerPasskeyRuntime({ env, library, jwt, bcrypt, User, Challenge,
   Credential, Grant, Pending, Attempt, checkWithLimit, createToken }) {
@@ -31,7 +32,7 @@ function createCustomerPasskeyRuntime({ env, library, jwt, bcrypt, User, Challen
   const accountLimiter = createSecurityAttemptLimiter({ Collection: Attempt, secret });
   const networkLimiter = createSecurityAttemptLimiter({ Collection: Attempt, secret, limit: 100 });
   const network = { consume: (req, action) => networkLimiter.consume({
-    subject: req.socket?.remoteAddress, action: `network.${action}`,
+    subject: customerSecurityNetworkSubject(req, env), action: `network.${action}`,
   }) };
   const accounts = createCustomerPasskeyAccountAdapter({ User, limiter: accountLimiter, createToken });
   const verifier = createPasskeyVerifier({ library, rpId, allowedOrigins: ['https://jamestown.ng'] });

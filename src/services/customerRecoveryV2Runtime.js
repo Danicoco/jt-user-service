@@ -9,6 +9,7 @@ const Collection = require('../models/accountSecurityAttempt');
 const { createPasswordRecovery } = require('./passwordRecovery');
 const { createSecurityAttemptLimiter } = require('./securityAttemptLimiter');
 const { createCustomerRecoveryHandlers } = require('./customerRecoveryHandlers');
+const { customerSecurityNetworkSubject } = require('./customerSecurityNetworkSubject');
 
 function createCustomerRecoveryV2Runtime(env = process.env) {
   const limiterSecret = env.ACCOUNT_SECURITY_LIMITER_SECRET;
@@ -36,9 +37,8 @@ function createCustomerRecoveryV2Runtime(env = process.env) {
       });
     },
     onNotifyFailure: () => console.error('Customer recovery delivery failed'),
-    // This is the socket peer, not a user-supplied forwarding header. Behind a
-    // shared proxy it may rate-limit many users together; evaluate before use.
-    networkSubject: async (req) => req.socket?.remoteAddress,
+    // The optional proxy header must not be enabled until its trust is verified.
+    networkSubject: async (req) => customerSecurityNetworkSubject(req, env),
     isReady: () => env.CUSTOMER_RECOVERY_V2_ENABLED === 'true' &&
       env.ENFORCE_CUSTOMER_SESSION_VERSION === 'true' &&
       env.CUSTOMER_RECOVERY_V2_CROSS_SERVICE_READY === 'true' &&
