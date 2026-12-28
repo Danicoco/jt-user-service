@@ -54,7 +54,7 @@ function createCustomerPasskeyRuntime({ env, library, jwt, bcrypt, User, Challen
     pending: createCustomerPasskeyPendingStore({ Pending }), passkeys, issueSession: accounts.issueSession });
   return {
     login: createCustomerPasskeyHttp({ login, library, rpId, limiter: network }),
-    enrollment: createCustomerPasskeyEnrollmentHttp({ enrollment, limiter: network,
+    enrollment: createCustomerPasskeyEnrollmentHttp({ enrollment, limiter: network, hasActivePasskey: credentials.hasActive,
       resolveAuthentication: createCustomerPasskeyAuthResolver({ jwt, User, secret: jwtSecret }) }),
   };
 }
