@@ -29,7 +29,8 @@ test('candidate legacy reset consumes the OTP and increments the session version
         jsonS: (res, status, message, data) => res.status(status).json({ message, data }),
         jsonFailed: (res, data, message, status = 400) => res.status(status).json({ message, data }),
       };
-      if (name.startsWith('../../../') && !name.endsWith('/utils/attemptLimit') && !name.endsWith('/config/jwt')) return {};
+      if (name.startsWith('../../../') && !name.endsWith('/utils/attemptLimit') &&
+          !name.endsWith('/utils/customerJwt') && !name.endsWith('/config/jwt')) return {};
       return originalLoad.call(this, name, parent, isMain);
     };
     const controller = require('../src/http/controllers/user/authController');

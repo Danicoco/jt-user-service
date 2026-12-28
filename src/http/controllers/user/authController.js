@@ -1,6 +1,5 @@
 const { jsonS, jsonFailed } = require("../../../utils");
-var jwt = require("jsonwebtoken");
-var config = require("../../../config/jwt");
+const { signCustomerToken } = require("../../../utils/customerJwt");
 const { User } = require("../../../models/user");
 const Referral = require("../../../models/referral");
 const bcrypt = require("bcryptjs");
@@ -452,7 +451,7 @@ const Controller = {
   },
 
   getToken: (user) => {
-    var token = jwt.sign(
+    var token = signCustomerToken(
       // anyone holding the token can read it, and services store parts of it, so
       // list fields explicitly: never spread the user record here
       {
@@ -467,7 +466,6 @@ const Controller = {
         is_user: true,
         isGen: true,
       },
-      config.jwt_secret,
       {
         expiresIn: 3600, // expires in 1 hours
       },
