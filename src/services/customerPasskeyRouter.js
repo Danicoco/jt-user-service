@@ -31,6 +31,7 @@ function createCustomerPasskeyRouter({ express, enabled = false, login, enrollme
   router.post('/enrollment/authorize', enrollment.authorize);
   router.post('/enrollment/begin', enrollment.begin);
   router.post('/enrollment/complete', enrollment.complete);
+  if (typeof enrollment.status === 'function') router.post('/enrollment/status', enrollment.status);
   router.use((err, _req, res, next) => {
     if (err.type === 'entity.too.large') return res.status(413).json({ message: 'Request too large' });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON' });

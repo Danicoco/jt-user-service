@@ -58,6 +58,8 @@ test('passkey routes enroll and issue a new-key session using synthetic WebAuthn
     return { status: response.status, body: await response.json() };
   }
   const token = makeSession().token;
+  assert.equal((await post('/enrollment/status', {})).status, 401);
+  assert.deepEqual((await post('/enrollment/status', {}, token)).body, { active: false });
   assert.equal((await post('/enrollment/authorize', { password: 'wrong-synthetic-password' }, token)).status, 401);
   assert.equal(await Credential.countDocuments({}), 0);
   const auth = await post('/enrollment/authorize', { password: 'synthetic-password' }, token);
@@ -80,6 +82,7 @@ test('passkey routes enroll and issue a new-key session using synthetic WebAuthn
   } };
   const complete = await post('/enrollment/complete', { grant: auth.body.grant, ceremonyId: begin.body.ceremonyId, response: registration }, token);
   assert.equal(complete.status, 200);
+  assert.deepEqual((await post('/enrollment/status', {}, token)).body, { active: true });
   let notice = await Credential.findOne({ credentialId }).lean();
   assert.equal(notice.enrollmentNotice.state, 'pending');
   assert.equal(notice.enrollmentNotice.email, email);
@@ -120,4 +123,6 @@ test('passkey routes enroll and issue a new-key session using synthetic WebAuthn
   assert.equal(signedIn.status, 200);
   assert.equal(jwt.verify(signedIn.body.data.token, env.CUSTOMER_JWT_NEXT_SECRET).id, accountId);
   assert.equal((await post('/login/complete', body)).status, 401);
+  await Credential.updateMany({ scope: 'customer', accountId }, { $set: { revokedAt: new Date() } });
+  assert.deepEqual((await post('/enrollment/status', {}, token)).body, { active: false });
 });

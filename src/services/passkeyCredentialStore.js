@@ -34,6 +34,11 @@ function createPasskeyCredentialStore({ Credential, scope, now = () => Date.now(
     return rows.map(present);
   }
 
+  async function hasActive(accountId, sessionVersion) {
+    if (!validId(accountId) || !validVersion(sessionVersion)) return false;
+    return Boolean(await Credential.exists(active(accountId, sessionVersion)));
+  }
+
   async function findActive(accountId, id, sessionVersion) {
     if (!validId(accountId) || !validCredentialId(id) || !validVersion(sessionVersion)) return null;
     const row = await Credential.findOne({ ...active(accountId, sessionVersion), credentialId: id }).lean();
@@ -53,6 +58,6 @@ function createPasskeyCredentialStore({ Credential, scope, now = () => Date.now(
     const result = await Credential.updateOne({ scope, accountId, revokedAt: null, credentialId: id }, { $set: { revokedAt: new Date(now()) } });
     return result.modifiedCount === 1;
   }
-  return { register, listActive, findActive, compareAndSetCounter, revoke };
+  return { register, listActive, hasActive, findActive, compareAndSetCounter, revoke };
 }
 module.exports = { createPasskeyCredentialStore };
