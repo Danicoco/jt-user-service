@@ -20,7 +20,7 @@ const { createCustomerPasskeyAuthResolver } = require('./customerPasskeyAuthReso
 function createCustomerPasskeyRuntime({ env, library, jwt, bcrypt, User, Challenge,
   Credential, Grant, Pending, Attempt, checkWithLimit, createToken }) {
   const secret = env?.ACCOUNT_SECURITY_LIMITER_SECRET;
-  const jwtSecret = env?.JWT_SECRET;
+  const jwtSecret = require('../utils/customerJwt').passkeySessionSecret(env);
   if (typeof secret !== 'string' || Buffer.byteLength(secret) < 32 ||
       typeof jwtSecret !== 'string' || Buffer.byteLength(jwtSecret) < 32 ||
       secret === jwtSecret || typeof checkWithLimit !== 'function' ||

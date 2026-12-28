@@ -1,5 +1,4 @@
-const jwt = require("jsonwebtoken");
-const config = require("../../config/jwt");
+const { verifyCustomerToken } = require("../../utils/customerJwt");
 const { getAccountStatus } = require("../../services/accountStatusService");
 
 const middleware = (req, res, next) => {
@@ -22,7 +21,7 @@ const middleware = (req, res, next) => {
       token = token.split(" ")[1];
     }
 
-    jwt.verify(token, config.jwt_secret, (err, decoded) => {
+    verifyCustomerToken(token, (err, decoded) => {
       if (err) {
         return res.status(403).json({
           auth: false,

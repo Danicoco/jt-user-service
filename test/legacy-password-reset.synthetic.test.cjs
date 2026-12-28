@@ -29,7 +29,8 @@ test('candidate legacy reset consumes the OTP and increments the session version
         jsonS: (res, status, message, data) => res.status(status).json({ message, data }),
         jsonFailed: (res, data, message, status = 400) => res.status(status).json({ message, data }),
       };
-      if (name.startsWith('../../../') && !name.endsWith('/utils/attemptLimit') && !name.endsWith('/config/jwt')) return {};
+      if (name.startsWith('../../../') && !name.endsWith('/utils/attemptLimit') &&
+          !name.endsWith('/utils/customerJwt') && !name.endsWith('/config/jwt')) return {};
       return originalLoad.call(this, name, parent, isMain);
     };
     const controller = require('../src/http/controllers/user/authController');
@@ -47,6 +48,15 @@ test('candidate legacy reset consumes the OTP and increments the session version
     assert.equal(saved.resetOtp, undefined);
     assert.equal(await bcrypt.compare('new-password', saved.password), true);
     assert.equal(jwt.verify(controller.getToken(saved).token, process.env.JWT_SECRET).sessionVersion, 5);
+    process.env.CUSTOMER_JWT_NEXT_SECRET = 'synthetic-next-key-with-at-least-32-bytes';
+    process.env.CUSTOMER_JWT_VERIFY_V2 = 'true';
+    process.env.CUSTOMER_JWT_ISSUE_V2 = 'true';
+    const newToken = controller.getToken(saved).token;
+    assert.equal(jwt.decode(newToken, { complete: true }).header.kid, 'jamestown-customer-v2');
+    assert.equal(jwt.verify(newToken, process.env.CUSTOMER_JWT_NEXT_SECRET).sessionVersion, 5);
+    delete process.env.CUSTOMER_JWT_ISSUE_V2;
+    delete process.env.CUSTOMER_JWT_VERIFY_V2;
+    delete process.env.CUSTOMER_JWT_NEXT_SECRET;
     const oldId = crypto.randomUUID();
     await User.create({ _id: oldId, email: 'older@example.invalid', password: await bcrypt.hash('old-password', 8),
       resetOtp: await bcrypt.hash('123456', 8), resetOtpExpires: new Date(Date.now() + 60000), sessionVersion: null });
