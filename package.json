@@ -7,8 +7,8 @@
   "description": "",
   "main": "src/index.js",
   "scripts": {
-    "dev": "node init && nodemon src/index.js",
-    "start": "node init && node src/index.js",
+    "dev": "nodemon src/index.js",
+    "start": "node src/index.js",
     "normalize-phones": "node src/jobs/normalizePhoneNumbers.js",
     "test": "pretty-quick --staged",
     "test:recovery:synthetic": "node --test test/legacy-password-reset.synthetic.test.cjs test/recovery-v2.synthetic.test.cjs"
