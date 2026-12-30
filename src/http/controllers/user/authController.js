@@ -8,7 +8,7 @@ const { errorHandler } = require("../../../utils/errorHandler");
 const { getOtp, verifyOtpTemp } = require("../../../helpers/twilio");
 const { createWallet } = require("../../../services/walletService");
 const { SendEmail } = require("../../../utils/emails/zeptomail");
-const { extractReferralCode } = require("../../../utils/referral");
+const { extractReferralCode, extractBreadInvitationToken } = require("../../../utils/referral");
 const {
   generateUniqueReferralCode,
 } = require("../../../services/referralService");
@@ -137,6 +137,10 @@ const Controller = {
         );
 
       const incomingRefCode = extractReferralCode(req);
+      const invitationToken = extractBreadInvitationToken(req);
+      if (invitationToken && (process.env.NEW_REFERRAL_V2_ENABLED !== 'true' || process.env.REFERRAL_SIGNUP_COVERAGE_ENABLED !== 'true')) {
+        return jsonFailed(res, {}, 'Referral invitations are temporarily unavailable', 503);
+      }
 
       const hashedPassword = bcrypt.hashSync(password, 8);
       const newUserId = uuidv4();
@@ -162,7 +166,24 @@ const Controller = {
         ...(referrer?.userId ? { referredBy: referrer.userId } : {}),
       };
 
-      const newUser = await User.create(newUserData);
+      let newUser;
+      if (invitationToken) {
+        const { referralV2SignupRuntime } = require('../../../services/referralV2SignupRuntime');
+        const result = await referralV2SignupRuntime().claimAndCreateUser({ token: invitationToken, friendId: newUserId,
+          insertUser: async ({ session, signedUpAt }) => {
+            const created = await User.create([{ ...newUserData, createdAt: signedUpAt }], { session });
+            newUser = created[0];
+            return newUser;
+          } });
+        if (result.status === 'tracking_unavailable') {
+          return jsonFailed(res, {}, 'Referral invitations are temporarily unavailable', 503);
+        }
+        if (result.status !== 'claimed') {
+          return jsonFailed(res, { code: 'REFERRAL_UNAVAILABLE' }, 'This invitation is unavailable. You can sign up without it.', 409);
+        }
+      } else {
+        newUser = await User.create(newUserData);
+      }
 
       if (referrer?.userId) {
         await Referral.updateOne(
