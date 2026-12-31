@@ -17,7 +17,7 @@ try {
   require('../src/routes/v1/auth');
 } finally { Module._load = original; }
 test('invitation availability is uncached and requires both rollout flags', t => {
-  const flags = ['NEW_REFERRAL_V2_ENABLED', 'REFERRAL_SIGNUP_COVERAGE_ENABLED'];
+  const flags = ['NEW_REFERRAL_V2_ENABLED', 'REFERRAL_SIGNUP_COVERAGE_ENABLED', 'REFERRAL_PROVISIONAL_MODE_ENABLED'];
   const previous = flags.map(key => process.env[key]);
   t.after(() => flags.forEach((key, i) => { if (previous[i] == null) delete process.env[key]; else process.env[key] = previous[i]; }));
   const route = routes.find(item => item.path === '/referral-v2/availability');
@@ -29,5 +29,9 @@ test('invitation availability is uncached and requires both rollout flags', t =>
   process.env.NEW_REFERRAL_V2_ENABLED = 'true';
   res = response(); route.handlers[0]({}, res); assert.equal(res.body.data.available, false);
   process.env.REFERRAL_SIGNUP_COVERAGE_ENABLED = 'true';
+  res = response(); route.handlers[0]({}, res); assert.equal(res.body.data.available, true);
+  process.env.REFERRAL_PROVISIONAL_MODE_ENABLED = 'true';
+  res = response(); route.handlers[0]({}, res); assert.equal(res.body.data.available, false);
+  delete process.env.REFERRAL_SIGNUP_COVERAGE_ENABLED;
   res = response(); route.handlers[0]({}, res); assert.equal(res.body.data.available, true);
 });

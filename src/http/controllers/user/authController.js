@@ -9,6 +9,7 @@ const { getOtp, verifyOtpTemp } = require("../../../helpers/twilio");
 const { createWallet } = require("../../../services/walletService");
 const { SendEmail } = require("../../../utils/emails/zeptomail");
 const { extractReferralCode, extractBreadInvitationToken } = require("../../../utils/referral");
+const { referralSignupMode } = require('../../../services/referralSignupMode');
 const {
   generateUniqueReferralCode,
 } = require("../../../services/referralService");
@@ -138,7 +139,7 @@ const Controller = {
 
       const incomingRefCode = extractReferralCode(req);
       const invitationToken = extractBreadInvitationToken(req);
-      if (invitationToken && (process.env.NEW_REFERRAL_V2_ENABLED !== 'true' || process.env.REFERRAL_SIGNUP_COVERAGE_ENABLED !== 'true')) {
+      if (invitationToken && referralSignupMode() === 'disabled') {
         return jsonFailed(res, {}, 'Referral invitations are temporarily unavailable', 503);
       }
 

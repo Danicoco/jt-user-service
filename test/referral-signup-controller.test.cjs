@@ -16,6 +16,7 @@ test('signup claims a new invitation transactionally and unavailable links do no
     '../../../models/user': { User: user },
     '../../../models/referral': { findOne: () => ({ lean: async () => null }) },
     '../../../utils/referral': parser,
+    '../../../services/referralSignupMode': require('../src/services/referralSignupMode'),
     '../../../utils/phone': { normalizeNigerianPhone: x => x, isValidNigerianPhone: () => true },
     '../../../utils/disposableEmail': { isDisposableEmail: () => false },
     '../../../utils/emails/zeptomail': { SendEmail: () => { sent++; } },
@@ -33,6 +34,7 @@ test('signup claims a new invitation transactionally and unavailable links do no
   };
   const previous = process.env.NEW_REFERRAL_V2_ENABLED;
   const previousCoverage = process.env.REFERRAL_SIGNUP_COVERAGE_ENABLED;
+  const previousProvisional = process.env.REFERRAL_PROVISIONAL_MODE_ENABLED;
   try {
     const controller = require('../src/http/controllers/user/authController');
     const req = { body: { firstName: 'Test', lastName: 'User', email: 'test@example.invalid', password: 'x',
@@ -49,9 +51,14 @@ test('signup claims a new invitation transactionally and unavailable links do no
     outcome = 'claimed'; const success = {}; await controller.signUp(req, success);
     assert.equal(success.code, 200); assert.equal(inserted, 1); assert.equal(sent, 1);
     assert.equal(captured.token, 'a'.repeat(64)); assert.equal(captured.friendId, 'friend');
+    process.env.REFERRAL_PROVISIONAL_MODE_ENABLED = 'true';
+    const conflict = {}; await controller.signUp(req, conflict); assert.equal(conflict.code, 503); assert.equal(inserted, 1);
+    delete process.env.REFERRAL_SIGNUP_COVERAGE_ENABLED;
+    const provisional = {}; await controller.signUp(req, provisional); assert.equal(provisional.code, 200); assert.equal(inserted, 2);
   } finally {
     Module._load = original;
     if (previous == null) delete process.env.NEW_REFERRAL_V2_ENABLED; else process.env.NEW_REFERRAL_V2_ENABLED = previous;
     if (previousCoverage == null) delete process.env.REFERRAL_SIGNUP_COVERAGE_ENABLED; else process.env.REFERRAL_SIGNUP_COVERAGE_ENABLED = previousCoverage;
+    if (previousProvisional == null) delete process.env.REFERRAL_PROVISIONAL_MODE_ENABLED; else process.env.REFERRAL_PROVISIONAL_MODE_ENABLED = previousProvisional;
   }
 });

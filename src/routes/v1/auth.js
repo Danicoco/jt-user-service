@@ -1,6 +1,7 @@
 const express = require("express");
 const { AuthController } = require("../../http/controllers/user");
 const auth = require("../../middlewares/ambassadorAuth/authMiddleware");
+const { referralSignupMode } = require('../../services/referralSignupMode');
 
 const router = express.Router();
 
@@ -9,8 +10,7 @@ const router = express.Router();
 router.get('/referral-v2/availability', (_req, res) => {
   res.set('Cache-Control', 'no-store');
   return res.status(200).json({ status: 'success', data: {
-    available: process.env.NEW_REFERRAL_V2_ENABLED === 'true' &&
-      process.env.REFERRAL_SIGNUP_COVERAGE_ENABLED === 'true',
+    available: referralSignupMode() !== 'disabled',
   } });
 });
 
