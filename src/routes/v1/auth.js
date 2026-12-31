@@ -4,6 +4,16 @@ const auth = require("../../middlewares/ambassadorAuth/authMiddleware");
 
 const router = express.Router();
 
+// The client checks this before submitting a new-style invitation. Older
+// servers do not expose the route, so clients must treat 404 as unavailable.
+router.get('/referral-v2/availability', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.status(200).json({ status: 'success', data: {
+    available: process.env.NEW_REFERRAL_V2_ENABLED === 'true' &&
+      process.env.REFERRAL_SIGNUP_COVERAGE_ENABLED === 'true',
+  } });
+});
+
 router.post("/signup", AuthController.signUp);
 router.post("/verify/phone-number", AuthController.verifyPhoneNumber);
 router.post("/phone/send-otp", AuthController.sendPhoneOtp);
